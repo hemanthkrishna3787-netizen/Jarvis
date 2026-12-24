@@ -82,11 +82,17 @@ class MainActivity : FlutterActivity() {
     private var lastAccelMagnitude = 0f
     private var sentryLastTriggerTime = 0L
 
-    // Air Gestures Zero-Touch Proximity Sensor
+    // Air Gestures Zero-Touch Proximity & Accelerometer Sensors
     private var proximitySensor: Sensor? = null
+    private var airGestureAccel: Sensor? = null
     private var isAirGesturesArmed = false
     private var proximityNearTime = 0L
     private var lastWaveTime = 0L
+    private var waveBurstCount = 0
+    private var waveBurstToken = 0L
+    private var lastHoverEndTime = 0L
+    private var lastShakeTime = 0L
+    private var lastAirAccelMag = SensorManager.GRAVITY_EARTH
 
     // Charging & Power Telemetry Receiver
     private var powerReceiver: android.content.BroadcastReceiver? = null
@@ -269,16 +275,33 @@ class MainActivity : FlutterActivity() {
     }
 
     // -----------------------------------------------------------------
-    // Air Gestures Zero-Touch Proximity Sensor Listener & Dispatcher
+    // Air Gestures Zero-Touch Proximity & Motion Listener & Dispatcher
     // -----------------------------------------------------------------
     private val airGestureListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent?) {
             if (!isAirGesturesArmed || event == null) return
+            val now = System.currentTimeMillis()
+
+            if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                val x = event.values[0]
+                val y = event.values[1]
+                val z = event.values[2]
+                val mag = kotlin.math.sqrt(x * x + y * y + z * z)
+                val delta = kotlin.math.abs(mag - lastAirAccelMag)
+                lastAirAccelMag = mag
+                if (delta > 15.0f && now - lastShakeTime > 1500L) {
+                    lastShakeTime = now
+                    android.util.Log.d("JARVIS_GESTURE", "Air shake detected: delta=$delta")
+                    dispatchAirGesture("air_shake", 0L)
+                }
+                return
+            }
+
+            if (event.sensor.type != Sensor.TYPE_PROXIMITY) return
             val distance = event.values[0]
             val maxRange = event.sensor.maximumRange
             val isNear = (distance < maxRange && distance <= 4.0f) || distance == 0f
 
-            val now = System.currentTimeMillis()
             if (isNear) {
                 if (proximityNearTime == 0L) {
                     proximityNearTime = now
@@ -287,24 +310,74 @@ class MainActivity : FlutterActivity() {
             } else {
                 if (proximityNearTime > 0L) {
                     val duration = now - proximityNearTime
+                    val nearStart = proximityNearTime
                     proximityNearTime = 0L
                     android.util.Log.d("JARVIS_GESTURE", "Proximity far: duration=${duration}ms")
 
                     if (duration in 25..800) {
-                        val waveDelta = now - lastWaveTime
-                        if (waveDelta in 80..1200) {
-                            lastWaveTime = 0L
-                            dispatchAirGesture("double_wave", duration)
+                        val hoverDelta = nearStart - lastHoverEndTime
+                        if (lastHoverEndTime > 0L && hoverDelta in 40..1200) {
+                            lastHoverEndTime = 0L
+                            waveBurstCount = 0
+                            waveBurstToken++
+                            dispatchAirGesture("hover_wave", duration)
                         } else {
+                            val waveDelta = now - lastWaveTime
+                            waveBurstCount = if (lastWaveTime > 0L && waveDelta in 60..1200) {
+                                waveBurstCount + 1
+                            } else {
+                                1
+                            }
                             lastWaveTime = now
-                            mainHandler.postDelayed({
-                                if (lastWaveTime == now) {
-                                    dispatchAirGesture("wave", duration)
-                                }
-                            }, 400L)
+                            waveBurstToken++
+                            val token = waveBurstToken
+                            val count = waveBurstCount
+
+                            if (count >= 4) {
+                                waveBurstCount = 0
+                                lastWaveTime = 0L
+                                dispatchAirGesture("quad_wave", duration)
+                            } else {
+                                mainHandler.postDelayed({
+                                    if (waveBurstToken == token) {
+                                        waveBurstCount = 0
+                                        lastWaveTime = 0L
+                                        val gesture = when (count) {
+                                            2 -> "double_wave"
+                                            3 -> "triple_wave"
+                                            else -> "wave"
+                                        }
+                                        dispatchAirGesture(gesture, duration)
+                                    }
+                                }, 520L)
+                            }
                         }
                     } else if (duration in 801..3500) {
-                        dispatchAirGesture("palm_hover", duration)
+                        val waveDelta = nearStart - lastWaveTime
+                        if (waveBurstCount == 1 && lastWaveTime > 0L && waveDelta in 40..1200) {
+                            waveBurstCount = 0
+                            lastWaveTime = 0L
+                            waveBurstToken++
+                            dispatchAirGesture("wave_hold", duration)
+                        } else {
+                            waveBurstCount = 0
+                            lastWaveTime = 0L
+                            waveBurstToken++
+                            lastHoverEndTime = now
+                            val hoverTs = now
+                            mainHandler.postDelayed({
+                                if (lastHoverEndTime == hoverTs) {
+                                    lastHoverEndTime = 0L
+                                    dispatchAirGesture("palm_hover", duration)
+                                }
+                            }, 450L)
+                        }
+                    } else if (duration in 3501..7000) {
+                        waveBurstCount = 0
+                        lastWaveTime = 0L
+                        waveBurstToken++
+                        lastHoverEndTime = 0L
+                        dispatchAirGesture("long_hover", duration)
                     }
                 }
             }
@@ -1298,13 +1371,24 @@ class MainActivity : FlutterActivity() {
                                 sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
                             }
                             proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
-                            if (proximitySensor == null) {
+                            airGestureAccel = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                            if (proximitySensor == null && airGestureAccel == null) {
                                 result.success(false)
                             } else {
                                 isAirGesturesArmed = true
                                 proximityNearTime = 0L
                                 lastWaveTime = 0L
-                                sensorManager?.registerListener(airGestureListener, proximitySensor, SensorManager.SENSOR_DELAY_UI)
+                                waveBurstCount = 0
+                                waveBurstToken = 0L
+                                lastHoverEndTime = 0L
+                                lastShakeTime = 0L
+                                lastAirAccelMag = SensorManager.GRAVITY_EARTH
+                                if (proximitySensor != null) {
+                                    sensorManager?.registerListener(airGestureListener, proximitySensor, SensorManager.SENSOR_DELAY_UI)
+                                }
+                                if (airGestureAccel != null) {
+                                    sensorManager?.registerListener(airGestureListener, airGestureAccel, SensorManager.SENSOR_DELAY_UI)
+                                }
                                 result.success(true)
                             }
                         } catch (e: Exception) {
@@ -1315,6 +1399,9 @@ class MainActivity : FlutterActivity() {
 
                     "stopAirGestures" -> {
                         isAirGesturesArmed = false
+                        waveBurstCount = 0
+                        waveBurstToken++
+                        lastHoverEndTime = 0L
                         try {
                             sensorManager?.unregisterListener(airGestureListener)
                         } catch (_: Exception) {}

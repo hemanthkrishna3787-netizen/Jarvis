@@ -1248,12 +1248,26 @@ class JarvisService extends ChangeNotifier {
       } else {
         await AirGestureService.instance.start();
         reply =
-            'Zero-touch air gestures engaged, sir. Wave hand to skip music, hover palm to pause, or double wave for instant screenshot.';
+            'Zero-touch air gestures engaged, sir. Wave to skip, hover to pause, double wave for screenshot, triple wave for flashlight, long hover to mute, wave-hold or hover-wave for volume, shake for a briefing, or quad wave for Code Black.';
       }
       _lastJarvisSpeech = reply;
       _phase = JarvisPhase.speaking;
       notifyListeners();
       await _voice.speak(reply);
+      await _startFollowUpListening();
+      return;
+    }
+
+    // -----------------------------------------------------------------
+    // Built-In Utility Tools (Offline-First & Firewall-Safe)
+    // -----------------------------------------------------------------
+    final toolReply = await _tryHandleUtilityTool(trimmed, lower);
+    if (toolReply != null) {
+      _phase = JarvisPhase.speaking;
+      _statusMessage = 'TOOL EXECUTED';
+      _lastJarvisSpeech = toolReply;
+      notifyListeners();
+      await _voice.speak(toolReply);
       await _startFollowUpListening();
       return;
     }
@@ -2994,6 +3008,149 @@ Mastering the boundless road.
     } catch (e) {
       debugPrint('[JarvisService] YouTube top video lookup error: $e');
     }
+    return null;
+  }
+
+  /// Dispatches offline-first & firewall-safe utility tool voice commands.
+  Future<String?> _tryHandleUtilityTool(String raw, String lower) async {
+    final tools = JarvisToolsService.instance;
+
+    // 1. Tools catalog
+    if (lower.contains('what tools') ||
+        lower.contains('list tools') ||
+        lower.contains('list your tools') ||
+        lower.contains('your tools')) {
+      return tools.getAvailableToolsSummary();
+    }
+
+    // 2. Live Firewall & HTTPS status
+    if (lower.contains('firewall status') ||
+        lower.contains('network security status') ||
+        lower.contains('https status') ||
+        lower.contains('check firewall')) {
+      return tools.getNetworkSecurityStatus();
+    }
+
+    // 3. Coin flip & Dice roller
+    if (lower.contains('flip a coin') ||
+        lower.contains('toss a coin') ||
+        lower == 'coin flip') {
+      return tools.flipCoin();
+    }
+    if (lower.contains('roll a die') ||
+        lower.contains('roll a dice') ||
+        lower.contains('roll dice') ||
+        RegExp(r'\broll\s+\d+d\d+\b').hasMatch(lower)) {
+      final dm = RegExp(r'(\d+)\s*d\s*(\d+)').firstMatch(lower);
+      if (dm != null) {
+        return tools.rollDice(
+          count: int.tryParse(dm.group(1)!) ?? 1,
+          sides: int.tryParse(dm.group(2)!) ?? 6,
+        );
+      }
+      final sidesMatch = RegExp(r'(\d+)\s*-?\s*sided').firstMatch(lower);
+      final countMatch = RegExp(r'roll\s+(\d+)\s+dic?e').firstMatch(lower);
+      return tools.rollDice(
+        count: int.tryParse(countMatch?.group(1) ?? '') ?? 1,
+        sides: int.tryParse(sidesMatch?.group(1) ?? '') ?? 6,
+      );
+    }
+
+    // 4. Password & UUID v4 generators (copy result to clipboard for convenience)
+    if (lower.contains('generate a password') ||
+        lower.contains('generate password') ||
+        lower.contains('random password') ||
+        lower.contains('strong password')) {
+      final lenMatch = RegExp(r'(\d{1,2})\s*(?:char|character|digit)').firstMatch(lower);
+      final length = int.tryParse(lenMatch?.group(1) ?? '') ?? 16;
+      final pw = tools.generateSecurePassword(length: length);
+      await tools.copyToClipboard(pw);
+      return 'Generated a secure $length-character password and copied it to your clipboard, sir.';
+    }
+    if (lower.contains('generate uuid') ||
+        lower.contains('generate a uuid') ||
+        lower.contains('new uuid')) {
+      final id = tools.generateUuidV4();
+      await tools.copyToClipboard(id);
+      return 'Generated UUID $id and copied it to your clipboard, sir.';
+    }
+
+    // 5. SHA-256 / SHA-1 / MD5 hash
+    final hashMatch = RegExp(
+      r'^(?:hash|sha256|sha1|md5)\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(raw.trim());
+    if (hashMatch != null) {
+      final algo = lower.startsWith('md5')
+          ? 'md5'
+          : (lower.startsWith('sha1') ? 'sha1' : 'sha256');
+      final digest = tools.hashText(hashMatch.group(1)!.trim(), algorithm: algo);
+      await tools.copyToClipboard(digest);
+      return '${algo.toUpperCase()} hash generated and copied to your clipboard, sir. It starts with ${digest.substring(0, 8)}.';
+    }
+
+    // 6. Base64 encode / decode
+    final b64Match = RegExp(
+      r'^base64\s+(encode|decode)\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(raw.trim());
+    if (b64Match != null) {
+      final isDecode = b64Match.group(1)!.toLowerCase() == 'decode';
+      final output = tools.encodeDecodeBase64(b64Match.group(2)!.trim(), decode: isDecode);
+      if (output == null) return 'Unable to ${isDecode ? 'decode' : 'encode'} that Base64 text, sir.';
+      await tools.copyToClipboard(output);
+      return 'Base64 ${isDecode ? 'decoded' : 'encoded'} and copied to your clipboard, sir.';
+    }
+
+    // 7. Clipboard read
+    if (lower.contains('read clipboard') ||
+        lower.contains('what is in my clipboard') ||
+        lower.contains("what's on my clipboard") ||
+        lower.contains('read my clipboard')) {
+      return tools.readClipboardSpoken();
+    }
+
+    // 8. Text stats
+    final statsMatch = RegExp(
+      r'^(?:word count|text stats|count words)(?:\s+of|\s+in|:)?\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(raw.trim());
+    if (statsMatch != null) {
+      return tools.computeTextStatsSpoken(statsMatch.group(1)!);
+    }
+
+    // 9. Unit conversion
+    if (lower.startsWith('convert ')) {
+      return tools.convertUnitsSpoken(raw.substring(8));
+    }
+
+    // 10. World clock
+    if (lower.contains('time in ') || lower.contains('what time is it in ')) {
+      final idx = lower.indexOf('time in ');
+      final city = raw.substring(idx + 8).replaceAll('?', '').trim();
+      final worldReply = tools.getWorldTime(city);
+      if (worldReply != null) return worldReply;
+    }
+
+    // 11. Math calculation
+    final calcMatch = RegExp(
+      r'^(?:calculate|compute|what is|math)\s+([\d\s+\-*/%^().,a-zA-Z]+)$',
+      caseSensitive: false,
+    ).firstMatch(raw.trim());
+    if (calcMatch != null) {
+      final expr = calcMatch.group(1)!.replaceAll('?', '').trim();
+      final result = tools.evaluateMath(expr);
+      if (result != null) return tools.evaluateMathSpoken(expr);
+    }
+
+    // 12. Offline motivational quote
+    if (lower.contains('give me a quote') ||
+        lower.contains('daily quote') ||
+        lower.contains('inspire me') ||
+        lower == 'quote') {
+      return tools.getRandomQuote();
+    }
+
     return null;
   }
 }
