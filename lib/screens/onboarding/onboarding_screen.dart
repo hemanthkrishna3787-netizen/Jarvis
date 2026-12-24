@@ -25,7 +25,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   int _page = 0;
   bool _serviceEnabled = false;
-  String _provider = 'deepseek';
+  String _provider = 'ollama';
 
   @override
   void initState() {
@@ -276,7 +276,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       theme,
       icon: Icons.accessibility_new_outlined,
       title: 'Enable screen control',
-      subtitle: 'PrivateAgent works through an Android accessibility service. '
+      subtitle: 'JARVIS works through an Android accessibility service. '
           'This is what lets it read the screen and tap buttons for you.',
       children: [
         Card(
@@ -295,8 +295,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 Expanded(
                   child: Text(
                     _serviceEnabled
-                        ? 'PrivateAgent Screen Control is enabled'
-                        : 'PrivateAgent Screen Control is OFF',
+                        ? 'JARVIS Screen Control is enabled'
+                        : 'JARVIS Screen Control is OFF',
                     style: theme.textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
@@ -325,7 +325,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const SizedBox(height: 16),
         Text(
           'On Android 13 and newer you may need to open App Info → ⋮ menu → '
-          '"Allow restricted settings" first, then enable "PrivateAgent '
+          '"Allow restricted settings" first, then enable "JARVIS '
           'Screen Control" under Accessibility → Downloaded apps.',
           style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant, height: 1.5),

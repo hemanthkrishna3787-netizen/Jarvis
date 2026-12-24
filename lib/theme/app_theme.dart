@@ -1,38 +1,41 @@
 import 'package:flutter/material.dart';
 
-/// PrivateAgent design system — a premium "Slate" deep theme with indigo
-/// accents, in both dark and light variants.
+/// JARVIS design system — an Obsidian & Arc Cyan HUD theme with frosted
+/// glass surfaces, in both dark (default) and crisp light variants.
 class AppTheme {
   AppTheme._();
 
-  // Slate palette
-  static const slate50 = Color(0xFFF8FAFC);
-  static const slate100 = Color(0xFFF1F5F9);
-  static const slate200 = Color(0xFFE2E8F0);
-  static const slate300 = Color(0xFFCBD5E1);
-  static const slate400 = Color(0xFF94A3B8);
-  static const slate500 = Color(0xFF64748B);
-  static const slate600 = Color(0xFF475569);
-  static const slate700 = Color(0xFF334155);
-  static const slate800 = Color(0xFF1E293B);
-  static const slate900 = Color(0xFF0F172A);
-  static const slate950 = Color(0xFF020617);
+  // Obsidian / Slate palette
+  static const slate50 = Color(0xFFF4FBFD);
+  static const slate100 = Color(0xFFE6F4F8);
+  static const slate200 = Color(0xFFCDE5EE);
+  static const slate300 = Color(0xFFA7CBD8);
+  static const slate400 = Color(0xFF7CA3B3);
+  static const slate500 = Color(0xFF567988);
+  static const slate600 = Color(0xFF3A5766);
+  static const slate700 = Color(0xFF1B3042);
+  static const slate800 = Color(0xFF0E1B28);
+  static const slate900 = Color(0xFF071018);
+  static const slate950 = Color(0xFF02060C);
 
-  // Brand accents
-  static const indigo = Color(0xFF6366F1);
-  static const indigoLight = Color(0xFF818CF8);
-  static const success = Color(0xFF22C55E);
-  static const danger = Color(0xFFEF4444);
-  static const warning = Color(0xFFF59E0B);
+  // Arc Cyan & status accents
+  static const arcCyan = Color(0xFF00E5FF);
+  static const arcCyanDim = Color(0xFF00B8D4);
+  static const arcCyanDeep = Color(0xFF00838F);
+  static const success = Color(0xFF00E676);
+  static const danger = Color(0xFFFF1744);
+  static const warning = Color(0xFFFFB300);
 
   static ThemeData dark() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: indigo,
+      seedColor: arcCyan,
       brightness: Brightness.dark,
       surface: slate900,
     ).copyWith(
-      primary: indigoLight,
+      primary: arcCyan,
       onPrimary: slate950,
+      secondary: arcCyanDim,
+      onSecondary: slate950,
       surface: slate900,
       surfaceContainerHighest: slate800,
       onSurface: slate100,
@@ -47,11 +50,13 @@ class AppTheme {
 
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: indigo,
+      seedColor: arcCyanDim,
       brightness: Brightness.light,
       surface: slate50,
     ).copyWith(
-      primary: const Color(0xFF4F46E5),
+      primary: const Color(0xFF007A8C),
+      onPrimary: Colors.white,
+      secondary: arcCyanDeep,
       surface: slate50,
       surfaceContainerHighest: Colors.white,
       onSurface: slate900,

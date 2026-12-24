@@ -1,11 +1,11 @@
 {
-    "name": "private_agent",
-    "short_name": "private_agent",
+    "name": "JARVIS",
+    "short_name": "JARVIS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#02060C",
+    "theme_color": "#00E5FF",
+    "description": "JARVIS — Autonomous On-Device AI Assistant.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

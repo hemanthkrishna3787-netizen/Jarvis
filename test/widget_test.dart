@@ -70,6 +70,9 @@ void main() {
       final settings = SettingsService.instance;
       await settings.init();
 
+      expect(settings.provider, 'ollama');
+      expect(settings.model, 'llama3.2');
+
       await settings.setProvider('openrouter');
       expect(settings.provider, 'openrouter');
       expect(settings.baseUrl, 'https://openrouter.ai/api/v1');
@@ -81,12 +84,12 @@ void main() {
       expect(settings.themeMode, ThemeMode.dark);
     });
 
-    test('persists the interaction mode, defaulting to agent', () async {
+    test('persists the interaction mode, defaulting to jarvis', () async {
       SharedPreferences.setMockInitialValues({});
       final settings = SettingsService.instance;
       await settings.init();
 
-      expect(settings.appMode, AppMode.agent);
+      expect(settings.appMode, AppMode.jarvis);
 
       await settings.setAppMode(AppMode.chat);
       expect(settings.appMode, AppMode.chat);
@@ -131,7 +134,10 @@ void main() {
     // Select the Ollama provider chip (fills the default model).
     await tester.tap(find.text('Ollama (local)'));
     await tester.pumpAndSettle();
-    expect(find.text('llama3.2'), findsOneWidget);
+    final initialModelField = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Model'),
+    );
+    expect(initialModelField.controller!.text, 'llama3.2');
 
     // Type a custom model name into the Model field.
     await tester.enterText(

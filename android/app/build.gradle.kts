@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.privateagent.private_agent"
+    namespace = "com.hemanthkrishna.jarvis"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -17,8 +17,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.privateagent.private_agent"
+        applicationId = "com.hemanthkrishna.jarvis"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // minSdk 26: foreground-service types, gesture APIs and notification channels

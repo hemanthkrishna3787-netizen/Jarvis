@@ -1,20 +1,20 @@
 <div align="center">
 
-# ⚡ J.A.R.V.I.S. (PrivateAgent)
+# ⚡ J.A.R.V.I.S.
 
 ### **Autonomous, Self-Evolving On-Device AI Assistant & Android UI Automation Agent**
-*Architected and Engineered with Precision by **Abuzar***
+*Customized and maintained by **Hemanth Krishna***
 
 ---
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.12+-0175C2?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-API%2026%2B%20(8.0--15)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-blue?style=for-the-badge&logo=github)](https://github.com/AbuZar-Ansarii/Jarvis/releases)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-blue?style=for-the-badge&logo=github)](https://github.com/hemanthkrishna3787-netizen/Jarvis)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local--First-00E5FF?style=for-the-badge&logo=shield&logoColor=black)](https://ollama.com)
 [![Hermes](https://img.shields.io/badge/Hermes-Self--Evolving%20Engine-BA68C8?style=for-the-badge&logo=openai&logoColor=white)](https://nousresearch.com)
-[![UI](https://img.shields.io/badge/Design-Liquid%20Glass%20HUD-6366F1?style=for-the-badge&logo=material-design&logoColor=white)](https://flutter.dev)
+[![UI](https://img.shields.io/badge/Design-Arc%20Cyan%20%26%20Obsidian%20HUD-00E5FF?style=for-the-badge&logo=material-design&logoColor=black)](https://flutter.dev)
 [![TTS](https://img.shields.io/badge/Audio-Microsoft%20Studio%20Neural-FFB300?style=for-the-badge&logo=microsoftexcel&logoColor=black)](https://azure.microsoft.com)
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## 🌟 System Overview
 
-**J.A.R.V.I.S.** (PrivateAgent) is an autonomous, on-device AI assistant, system automation framework, and cybernetic operating HUD for Android, architected and built by **Abuzar**. 
+**J.A.R.V.I.S.** is an autonomous, on-device AI assistant, system automation framework, and cybernetic operating HUD for Android, customized and maintained by **Hemanth Krishna** (based on the open-source MIT project by AbuZar Ansarii). Default configuration launches straight into **JARVIS Mode** with the **Arc Reactor Core**, **Arc Cyan & Obsidian** HUD theme, and local-first **Ollama (`llama3.2`)** inference.
 
 Unlike conventional voice assistants that merely return web searches or canned voice responses, J.A.R.V.I.S. acts as a true autonomous operator on your smartphone. By coupling on-device accessibility inspection, native sensor hardware access, multimodal machine vision, and OpenAI-compatible LLM backends (cloud or 100% offline via Ollama), J.A.R.V.I.S. can:
 
@@ -230,7 +230,7 @@ Cinema-grade simulated kernel panic designed to stop phone snoopers and prying f
 - **Intruder Tamper Alarm**: Any touch attempt on the screen triggers aggressive haptic vibrations and increments an escalating warning counter:
   > *"TAMPER VIOLATIONS: [N] — TRANSMITTING INTRUDER BIOMETRICS TO DEFENSE COMMAND"*
 - **Disarm Methods**:
-  - **Voice Passphrase**: Say *"override alpha"*, *"stand down jarvis"*, *"abuzar protocol"*, or *"disarm"* (speech recognizer runs in background).
+  - **Voice Passphrase**: Say *"override alpha"*, *"stand down jarvis"*, *"hemanth protocol"*, or *"disarm"* (speech recognizer runs in background).
   - **Hidden Gesture**: 4 rapid taps in the top-right corner.
   - **Emergency Override**: Double-tap or long-press the emergency override slider bar.
 
@@ -439,8 +439,8 @@ J.A.R.V.I.S. provides a dedicated **Permissions Hub** in **Settings > App Permis
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/jarvis-android.git
-cd jarvis-android
+git clone https://github.com/hemanthkrishna3787-netizen/Jarvis.git
+cd Jarvis
 ```
 
 ### 2. Install Flutter Dependencies
@@ -477,7 +477,7 @@ Jarvis/
 ├── android/                                    # Native Android host layer
 │   └── app/src/main/
 │       ├── AndroidManifest.xml                 # Services, receivers & permission manifest
-│       └── kotlin/com/privateagent/private_agent/
+│       └── kotlin/com/hemanthkrishna/jarvis/
 │           ├── MainActivity.kt                 # Platform channels, sensor dispatch, camera
 │           ├── AgentAccessibilityService.kt    # Screen hierarchy dump & UI touch injection
 │           └── InboxNotificationListenerService.kt # Email & SMS listener
@@ -505,7 +505,7 @@ Jarvis/
 │   │   ├── sentry_service.dart                 # Accelerometer anti-theft watchdog
 │   │   └── ...                                 # Telemetry, Radar, Polyglot, Storage, etc.
 │   ├── theme/
-│   │   └── app_theme.dart                      # Frosted glass colors, gradients & typography
+│   │   └── app_theme.dart                      # Obsidian & Arc Cyan frosted glass palette
 │   └── widgets/                                # 3D Hologram HUD, radar dialogs, glass cards
 │       ├── jarvis_hud_widget.dart              # Interactive 3D Arc & Hologram suit canvas
 │       └── ...
@@ -534,6 +534,6 @@ Jarvis/
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
-Architected, designed, and engineered by **Abuzar**. All rights reserved.
+Customized and maintained by **Hemanth Krishna**, based on the original open-source MIT project by **AbuZar Ansarii**.
 
 *Built for privacy enthusiasts, power users, and anyone who ever dreamed of carrying a genuine, autonomous J.A.R.V.I.S. in their pocket.*

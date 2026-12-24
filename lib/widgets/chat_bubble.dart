@@ -26,11 +26,11 @@ class ChatBubble extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              const Color(0xFF6366F1).withValues(alpha: 0.65),
-              const Color(0xFF4F46E5).withValues(alpha: 0.40),
+              const Color(0xFF00B8D4).withValues(alpha: 0.58),
+              const Color(0xFF00838F).withValues(alpha: 0.38),
             ],
           ),
-          borderColor: const Color(0xFF818CF8).withValues(alpha: 0.50),
+          borderColor: const Color(0xFF00E5FF).withValues(alpha: 0.50),
           textColor: Colors.white,
           child: Text(
             message.text,

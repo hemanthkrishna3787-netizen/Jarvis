@@ -22,14 +22,14 @@ class CodeBlackService extends ChangeNotifier {
     'override alpha',
     'stand down jarvis',
     'stand down',
-    'abuzar protocol',
+    'hemanth protocol',
     'jarvis override',
     'alpha protocol',
     'disarm',
     'cancel lockdown',
     'stop code black',
     'emergency override',
-    'abuzar',
+    'hemanth',
     'unlock',
   ];
 
