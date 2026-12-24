@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'network_firewall_service.dart';
 import 'settings_service.dart';
 
 /// Ultra-realistic Neural Text-To-Speech powered by Microsoft Studio Neural voices.
@@ -525,7 +526,14 @@ class EdgeTtsService {
     final url =
         'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=$_trustedClientToken&ConnectionId=$connId&Sec-MS-GEC=$gec&Sec-MS-GEC-Version=$_secMsGecVersion';
 
+    final wsUri = Uri.parse(url);
+    NetworkFirewallService.instance.enforceUri(wsUri, method: 'WSS');
+
     final client = HttpClient();
+    client.badCertificateCallback = (X509Certificate cert, String host, int port) {
+      NetworkFirewallService.instance.recordTlsRejection(host, port);
+      return false;
+    };
     client.userAgent =
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$_chromiumVersion Safari/537.36 Edg/$_chromiumVersion';
 

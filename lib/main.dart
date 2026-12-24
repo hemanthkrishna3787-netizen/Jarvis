@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
@@ -10,6 +11,7 @@ import 'services/calendar_reminder_service.dart';
 import 'services/hermes_evolution_service.dart';
 import 'services/jarvis_service.dart';
 import 'services/native_bridge_service.dart';
+import 'services/network_firewall_service.dart';
 import 'services/screen_automation_service.dart';
 import 'services/sentry_service.dart';
 import 'services/settings_service.dart';
@@ -19,10 +21,12 @@ import 'services/todo_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = JarvisHttpOverrides();
   NativeBridgeService.instance.init();
 
   final settings = SettingsService.instance;
   await settings.init();
+  await NetworkFirewallService.instance.init();
 
   final executor = TaskExecutor.instance;
   await executor.init();

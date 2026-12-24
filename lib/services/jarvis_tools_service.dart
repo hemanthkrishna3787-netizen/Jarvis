@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'ai_service.dart';
 import 'app_launcher_service.dart';
 import 'app_usage_service.dart';
+import 'network_firewall_service.dart';
 import 'phone_storage_service.dart';
 import 'screen_automation_service.dart';
 import 'sentry_service.dart';
@@ -32,7 +33,7 @@ class JarvisToolsService {
   static const MethodChannel _channel =
       MethodChannel('com.privateagent/accessibility');
 
-  final http.Client _client = http.Client();
+  final http.Client _client = FirewallHttpClient();
 
   // ------------------------------------------------------------------
   // 1. Live Breaking News (Google News & Bing News Multi-Feed)

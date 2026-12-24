@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'network_firewall_service.dart';
 
 /// Aircraft telemetry blip detected in overhead airspace.
 class OverheadAircraft {
@@ -87,7 +87,9 @@ class AirspaceRadarService extends ChangeNotifier {
         'https://opensky-network.org/api/states/all?lamin=$lamin&lamax=$lamax&lomin=$lomin&lomax=$lomax',
       );
 
-      final response = await http.get(url).timeout(const Duration(seconds: 5));
+      final response = await NetworkFirewallService.instance.client
+          .get(url)
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final states = data['states'] as List?;
@@ -139,21 +141,21 @@ class AirspaceRadarService extends ChangeNotifier {
 
   Future<void> _queryIssPosition(double userLat, double userLon) async {
     try {
-      final res = await http
-          .get(Uri.parse('http://api.open-notify.org/iss-now.json'))
+      final res = await NetworkFirewallService.instance.client
+          .get(Uri.parse('https://api.wheretheiss.at/v1/satellites/25544'))
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final d = jsonDecode(res.body);
-        final pos = d['iss_position'];
-        final issLat = double.parse(pos['latitude'].toString());
-        final issLon = double.parse(pos['longitude'].toString());
+        final issLat = (d['latitude'] as num).toDouble();
+        final issLon = (d['longitude'] as num).toDouble();
+        final issAltKm = (d['altitude'] as num?)?.toDouble() ?? 420.0;
         final dist = _approxDistanceMiles(userLat, userLon, issLat, issLon) * 1.60934;
 
         _issPass = SatellitePass(
           name: 'International Space Station (ISS)',
           latitude: issLat,
           longitude: issLon,
-          altitudeKm: 420.0,
+          altitudeKm: issAltKm,
           distanceFromUserKm: dist,
         );
       }

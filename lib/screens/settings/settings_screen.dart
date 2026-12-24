@@ -5,6 +5,7 @@ import '../../services/personality_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/telegram_service.dart';
 import '../../widgets/glass_widgets.dart';
+import 'firewall_settings_screen.dart';
 import 'jarvis_settings_screen.dart';
 import 'permissions_screen.dart';
 
@@ -266,6 +267,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: const Color(0xFF38BDF8),
                 ),
                 _permissionsCard(),
+                const SizedBox(height: 22),
+
+                _sectionHeader(
+                  icon: Icons.shield_outlined,
+                  title: 'HTTPS & Network Firewall',
+                  color: const Color(0xFF00E676),
+                ),
+                _firewallCard(),
                 const SizedBox(height: 22),
 
                 _sectionHeader(
@@ -686,6 +695,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   GlassPill(
                     icon: Icon(Icons.accessibility_new_rounded, size: 13, color: Color(0xFF26C6DA)),
                     label: 'Screen Touch',
+                    color: Color(0xFF26C6DA),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _firewallCard() {
+    return GlassCard(
+      borderRadius: 22,
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const FirewallSettingsScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E676).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.verified_user_rounded,
+                      color: Color(0xFF00E676),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Outbound Firewall & TLS Guard',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Manage HTTPS rules, allowlist/blocklist, rate limits & traffic log',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  GlassPill(
+                    icon: Icon(Icons.lock_rounded, size: 13, color: Color(0xFF00E676)),
+                    label: 'HTTPS Enforced',
+                    color: Color(0xFF00E676),
+                  ),
+                  GlassPill(
+                    icon: Icon(Icons.shield_rounded, size: 13, color: Color(0xFF00E5FF)),
+                    label: 'Strict Allowlist',
+                    color: Color(0xFF00E5FF),
+                  ),
+                  GlassPill(
+                    icon: Icon(Icons.speed_rounded, size: 13, color: Color(0xFF26C6DA)),
+                    label: 'Rate Limited',
                     color: Color(0xFF26C6DA),
                   ),
                 ],

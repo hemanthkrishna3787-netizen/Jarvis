@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'conversational_memory_service.dart';
 import 'hermes_evolution_service.dart';
+import 'network_firewall_service.dart';
 import 'personality_service.dart';
 import 'settings_service.dart';
 
@@ -622,7 +623,7 @@ class AiService {
   AiService._();
   static final AiService instance = AiService._();
 
-  final http.Client _client = http.Client();
+  final http.Client _client = FirewallHttpClient();
 
   /// True for local backends (Ollama etc.) that accept any/empty API key.
   bool get _isLocalBackend {

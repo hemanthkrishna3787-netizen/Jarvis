@@ -325,9 +325,9 @@ class SettingsService extends ChangeNotifier {
   // Advanced Features: Smart Home, Commute, Jarvis Eye, Macro Recorder
   // ------------------------------------------------------------------
 
-  /// Smart Home / Home Assistant URL (e.g. http://192.168.1.100:8123)
+  /// Smart Home / Home Assistant URL (e.g. https://homeassistant.local:8123)
   String get homeAssistantUrl =>
-      _prefs?.getString('smart_home_ha_url') ?? 'http://homeassistant.local:8123';
+      _prefs?.getString('smart_home_ha_url') ?? 'https://homeassistant.local:8123';
   Future<void> setHomeAssistantUrl(String value) async {
     await _prefs?.setString('smart_home_ha_url', value.trim());
     notifyListeners();

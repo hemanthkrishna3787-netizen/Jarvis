@@ -1715,7 +1715,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               initialValue: _settings.homeAssistantUrl,
               decoration: const InputDecoration(
                 labelText: 'Home Assistant Base URL',
-                hintText: 'http://homeassistant.local:8123',
+                hintText: 'https://homeassistant.local:8123',
                 prefixIcon: Icon(Icons.link, size: 18),
                 border: OutlineInputBorder(),
                 isDense: true,

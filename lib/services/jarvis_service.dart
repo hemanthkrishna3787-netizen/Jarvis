@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
-import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
@@ -35,6 +34,7 @@ import 'macro_recorder_service.dart';
 import 'message_drafting_service.dart';
 import 'multi_task_service.dart';
 import 'network_audit_service.dart';
+import 'network_firewall_service.dart';
 import 'notes_knowledge_service.dart';
 import 'optical_solver_service.dart';
 import 'personality_service.dart';
@@ -2979,7 +2979,8 @@ Mastering the boundless road.
       final url = Uri.parse(
         'https://www.youtube.com/results?search_query=${Uri.encodeComponent(query)}',
       );
-      final resp = await http.get(url, headers: {
+      final resp = await NetworkFirewallService.instance.client
+          .get(url, headers: {
         'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       }).timeout(const Duration(seconds: 4));
