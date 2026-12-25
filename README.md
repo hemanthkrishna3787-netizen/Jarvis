@@ -518,15 +518,17 @@ Jarvis/
 ## ❓ Troubleshooting & Edge Cases
 
 ### 1. Hands-Free Speech Recognition on Motorola / Android 12+
-- **Symptom**: `InterruptedIOException` in `PipedOutputStream`.
-- **Cause**: Android 12+ on some devices delegates `createOnDeviceSpeechRecognizer` to buggy OEM speech recognizers.
-- **Solution**: J.A.R.V.I.S. explicitly routes through Google's robust Speech Services via `SpeechRecognizer.createSpeechRecognizer(this)`. Ensure the Google app has microphone permissions.
+- **Symptom**: `InterruptedIOException` in `PipedOutputStream` or tight retry loops on `ERROR_CLIENT` / `ERROR_AUDIO` / `ERROR_RECOGNIZER_BUSY`.
+- **Cause**: Android 12+ on some devices delegates `createOnDeviceSpeechRecognizer` (or default binding) to OEM/AiAi speech recognizers (`com.google.android.as`).
+- **Hardened Fix**: J.A.R.V.I.S. explicitly declares package visibility for Google Speech Services (`com.google.android.tts` and `com.google.android.googlequicksearchbox`) in `AndroidManifest.xml`, resolves and binds directly to Google's `RecognitionService` `ComponentName` while skipping `com.google.android.as`, and applies bounded exponential backoff on repeated recognizer errors. Ensure **Speech Services by Google** (or the Google app) is installed and has microphone permissions.
 
 ### 2. Floating Overlay Doesn't Render
-- **Solution**: Navigate to **Settings > App Permissions > Floating Overlay** and ensure "Appear on top" permission is toggled ON.
+- **Hardened Fix**: Activation verifies `"Appear on top"` permission after prompting, avoids duplicate overlay launches, reports real failures via `lastError` instead of falsely marking the overlay active, and falls back to App Info settings on vendor ROMs that block the overlay settings intent.
+- **Check**: Navigate to **Settings > App Permissions > Floating Overlay (Appear on Top)** and ensure **"Appear on top"** is toggled ON.
 
 ### 3. Screen Automation Clicks Miss Target
-- **Solution**: Ensure your screen orientation matches standard portrait mode. If an app utilizes secure flags (`FLAG_SECURE`, e.g., banking apps), Android prevents accessibility services from inspecting node coordinates.
+- **Hardened Fix**: Screen dumps and tap/scroll coordinates now use real `WindowMetrics` display bounds (API 30+; `Display.getRealMetrics` on older Android versions), clamp visible node bounds and tap coordinates against display cutouts and orientation changes (portrait and landscape), and fall back to `ACTION_CLICK` on the smallest clickable node/ancestor when `dispatchGesture` fails or is cancelled.
+- **OS Limitation**: If an app sets `FLAG_SECURE` (e.g., banking apps or DRM video), Android blocks accessibility inspection and screenshots by design—this security control cannot be bypassed.
 
 ---
 

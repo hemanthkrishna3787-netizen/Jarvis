@@ -99,14 +99,14 @@ class PermissionManagerService extends ChangeNotifier {
       AppPermissionInfo(
         type: AppPermissionType.accessibility,
         title: 'Accessibility Service',
-        description: 'Empowers PrivateAgent to tap, type, scroll, and execute autonomous tasks across apps.',
+        description: 'Empowers JARVIS to tap, type, scroll, and execute autonomous tasks across apps.',
         icon: Icons.accessibility_new_rounded,
         isGranted: accessibilityStatus,
         isSystemSettingsOnly: true,
       ),
       AppPermissionInfo(
         type: AppPermissionType.overlay,
-        title: 'Display Over Other Apps',
+        title: 'Floating Overlay (Appear on Top)',
         description: 'Allows the floating holographic bubble and transcript panel over other applications.',
         icon: Icons.layers_outlined,
         isGranted: overlayStatus,
@@ -161,8 +161,14 @@ class PermissionManagerService extends ChangeNotifier {
         return false;
 
       case AppPermissionType.overlay:
-        await InboxService.instance.openOverlaySettings();
-        return false;
+        final opened = await InboxService.instance.openOverlaySettings();
+        if (!opened) {
+          try {
+            await FlutterOverlayWindow.requestPermission();
+          } catch (_) {}
+        }
+        await refresh();
+        return await FlutterOverlayWindow.isPermissionGranted();
 
       case AppPermissionType.notificationListener:
         await InboxService.instance.openNotificationListenerSettings();

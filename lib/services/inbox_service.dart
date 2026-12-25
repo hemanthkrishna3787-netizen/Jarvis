@@ -167,11 +167,14 @@ class InboxService {
     } catch (_) {}
   }
 
-  /// Opens overlay settings.
-  Future<void> openOverlaySettings() async {
+  /// Opens overlay settings. Returns false if the platform settings intent failed.
+  Future<bool> openOverlaySettings() async {
     try {
-      await _channel.invokeMethod<void>('openOverlaySettings');
-    } catch (_) {}
+      final opened = await _channel.invokeMethod<bool>('openOverlaySettings');
+      return opened ?? true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Opens battery optimization settings.

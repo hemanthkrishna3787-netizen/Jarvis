@@ -3,9 +3,13 @@ package com.hemanthkrishna.jarvis
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -26,9 +30,11 @@ import android.os.StatFs
 import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Base64
+import android.util.DisplayMetrics
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -52,6 +58,7 @@ class MainActivity : FlutterActivity() {
     private var recognitionIntent: Intent? = null
     private var isContinuousListening = false
     private var isRestartPending = false
+    private var consecutiveSpeechErrors = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // Background Media / Music protection (avoids audio-focus theft that pauses YouTube / music players)
@@ -484,12 +491,65 @@ class MainActivity : FlutterActivity() {
         }.apply { mkdirs() }
     }
 
+    private fun resolveGoogleRecognitionService(): ComponentName? {
+        return try {
+            val intent = Intent(RecognitionService.SERVICE_INTERFACE)
+            val services = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentServices(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentServices(intent, 0)
+            }
+            val preferredPackages = listOf(
+                "com.google.android.tts",
+                "com.google.android.googlequicksearchbox"
+            )
+            for (pkg in preferredPackages) {
+                val match = services.firstOrNull {
+                    it.serviceInfo?.packageName == pkg && it.serviceInfo.name != null
+                }
+                if (match != null) {
+                    return ComponentName(match.serviceInfo.packageName, match.serviceInfo.name)
+                }
+            }
+            // Fall back to any non-AiAi recognizer if Google's packages aren't registered.
+            val fallback = services.firstOrNull {
+                val pkg = it.serviceInfo?.packageName ?: return@firstOrNull false
+                pkg != "com.google.android.as" && it.serviceInfo.name != null
+            }
+            fallback?.let {
+                ComponentName(it.serviceInfo.packageName, it.serviceInfo.name)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("JARVIS_VOICE", "Failed to query RecognitionService: ${e.message}")
+            null
+        }
+    }
+
     private fun obtainSpeechRecognizer(): SpeechRecognizer {
-        // ALWAYS use standard SpeechRecognizer.createSpeechRecognizer(this),
-        // which connects to Google's robust Speech Services (com.google.android.tts).
+        // Explicitly prefer Google's Speech Services (com.google.android.tts or
+        // com.google.android.googlequicksearchbox) and skip AiAi (com.google.android.as).
         // DO NOT use createOnDeviceSpeechRecognizer on Android 12+ / Motorola,
         // because Motorola delegates it to AiAiSpeechRecognitionService (com.google.android.as)
         // which crashes with java.io.InterruptedIOException in PipedOutputStream.
+        val serviceComponent = resolveGoogleRecognitionService()
+        if (serviceComponent != null) {
+            try {
+                android.util.Log.d(
+                    "JARVIS_VOICE",
+                    "Using RecognitionService component: ${serviceComponent.flattenToShortString()}"
+                )
+                return SpeechRecognizer.createSpeechRecognizer(this, serviceComponent)
+            } catch (e: Exception) {
+                android.util.Log.w(
+                    "JARVIS_VOICE",
+                    "createSpeechRecognizer(${serviceComponent.flattenToShortString()}) failed: ${e.message}"
+                )
+            }
+        }
         return SpeechRecognizer.createSpeechRecognizer(this)
     }
 
@@ -544,7 +604,9 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             android.util.Log.e("JARVIS_VOICE", "restartRunnable failed: ${e.message}")
             safeCancelAndDestroy()
-            scheduleRestart(150L)
+            consecutiveSpeechErrors++
+            val backoff = minOf(4000L, 250L * (1L shl minOf(consecutiveSpeechErrors - 1, 4)))
+            scheduleRestart(backoff)
         }
     }
 
@@ -558,6 +620,7 @@ class MainActivity : FlutterActivity() {
     private val recognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             isRestartPending = false
+            consecutiveSpeechErrors = 0
             mainHandler.post {
                 speechChannel?.invokeMethod("onSpeechStatus", "listening")
             }
@@ -595,6 +658,7 @@ class MainActivity : FlutterActivity() {
             // Only stop if user explicitly revoked permission
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 isContinuousListening = false
+                consecutiveSpeechErrors = 0
                 safeCancelAndDestroy()
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
@@ -603,19 +667,30 @@ class MainActivity : FlutterActivity() {
             }
 
             // For all timeouts, silence, client hiccups, busy signals, audio glitches:
-            // Destroy and re-arm cleanly so listening never stops!
+            // Destroy and re-arm cleanly with bounded backoff on repeated failures.
             safeCancelAndDestroy()
             val delay = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                    consecutiveSpeechErrors = 0
+                    50L
+                }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                SpeechRecognizer.ERROR_CLIENT -> 120L
-                else -> 250L
+                SpeechRecognizer.ERROR_CLIENT,
+                SpeechRecognizer.ERROR_AUDIO -> {
+                    consecutiveSpeechErrors++
+                    minOf(3000L, 250L * (1L shl minOf(consecutiveSpeechErrors - 1, 4)))
+                }
+                else -> {
+                    consecutiveSpeechErrors++
+                    minOf(4000L, 350L * (1L shl minOf(consecutiveSpeechErrors - 1, 4)))
+                }
             }
             scheduleRestart(delay)
         }
 
         override fun onResults(results: Bundle?) {
+            consecutiveSpeechErrors = 0
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
             android.util.Log.i("JARVIS_VOICE", "onResults: best='$best', matches=$matches")
@@ -702,6 +777,7 @@ class MainActivity : FlutterActivity() {
         }
         android.util.Log.i("JARVIS_VOICE", "startNativeListening: continuous=$continuous, manual=$manual")
         isContinuousListening = continuous
+        consecutiveSpeechErrors = 0
         mainHandler.removeCallbacks(restartRunnable)
         isRestartPending = false
         mainHandler.post {
@@ -726,6 +802,7 @@ class MainActivity : FlutterActivity() {
     private fun stopNativeListening() {
         android.util.Log.i("JARVIS_VOICE", "stopNativeListening called")
         isContinuousListening = false
+        consecutiveSpeechErrors = 0
         mainHandler.removeCallbacks(restartRunnable)
         isRestartPending = false
         mainHandler.post {
@@ -773,7 +850,8 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "isAvailable" -> {
-                    val available = SpeechRecognizer.isRecognitionAvailable(this)
+                    val available = resolveGoogleRecognitionService() != null ||
+                        SpeechRecognizer.isRecognitionAvailable(this)
                     result.success(available)
                 }
                 else -> result.notImplemented()
@@ -866,14 +944,29 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "openOverlaySettings" -> {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName")
-                        ).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName")
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            try {
+                                val fallback = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                                ).apply {
+                                    data = Uri.fromParts("package", packageName, null)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(fallback)
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("SETTINGS_UNAVAILABLE", e.message, null)
+                            }
                         }
-                        startActivity(intent)
-                        result.success(true)
                     }
 
                     "openBatteryOptimizationSettings" -> {
@@ -885,11 +978,29 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "getScreenSize" -> {
-                        val metrics = resources.displayMetrics
+                        val (width, height) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val bounds: Rect = windowManager.currentWindowMetrics.bounds
+                            bounds.width() to bounds.height()
+                        } else {
+                            val dm = DisplayMetrics()
+                            @Suppress("DEPRECATION")
+                            windowManager.defaultDisplay?.getRealMetrics(dm)
+                            if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+                                dm.widthPixels to dm.heightPixels
+                            } else {
+                                resources.displayMetrics.widthPixels to resources.displayMetrics.heightPixels
+                            }
+                        }
+                        val orientation = when (resources.configuration.orientation) {
+                            Configuration.ORIENTATION_LANDSCAPE -> "landscape"
+                            Configuration.ORIENTATION_PORTRAIT -> "portrait"
+                            else -> if (width > height) "landscape" else "portrait"
+                        }
                         result.success(
                             mapOf(
-                                "width" to metrics.widthPixels,
-                                "height" to metrics.heightPixels
+                                "width" to width,
+                                "height" to height,
+                                "orientation" to orientation
                             )
                         )
                     }

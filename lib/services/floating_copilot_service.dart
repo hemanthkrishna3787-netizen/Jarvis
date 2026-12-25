@@ -36,18 +36,36 @@ class FloatingCopilotService extends ChangeNotifier {
   bool _isActive = false;
   ScreenContextAnalysis? _lastAnalysis;
   bool _isAnalyzing = false;
+  String? _lastError;
 
   bool get isActive => _isActive;
   ScreenContextAnalysis? get lastAnalysis => _lastAnalysis;
   bool get isAnalyzing => _isAnalyzing;
+  String? get lastError => _lastError;
 
   /// Activates the floating co-pilot overlay window.
   Future<bool> activateOverlay() async {
+    _lastError = null;
     try {
       final isPermitted = await FlutterOverlayWindow.isPermissionGranted();
       if (!isPermitted) {
-        final granted = await FlutterOverlayWindow.requestPermission();
-        if (granted != true) return false;
+        await FlutterOverlayWindow.requestPermission();
+        final permittedAfterPrompt =
+            await FlutterOverlayWindow.isPermissionGranted();
+        if (!permittedAfterPrompt) {
+          _isActive = false;
+          _lastError =
+              'Overlay permission ("Appear on top") is not enabled. Enable it in Settings > App Permissions > Floating Overlay (Appear on Top).';
+          notifyListeners();
+          return false;
+        }
+      }
+
+      final alreadyActive = await FlutterOverlayWindow.isActive();
+      if (alreadyActive) {
+        _isActive = true;
+        notifyListeners();
+        return true;
       }
 
       await FlutterOverlayWindow.showOverlay(
@@ -67,10 +85,11 @@ class FloatingCopilotService extends ChangeNotifier {
         'Holographic floating co-pilot active, sir. Standing by over active displays.',
       ));
       return true;
-    } catch (_) {
-      _isActive = true;
+    } catch (e) {
+      _isActive = false;
+      _lastError = 'Failed to launch floating overlay: $e';
       notifyListeners();
-      return true;
+      return false;
     }
   }
 
@@ -80,6 +99,7 @@ class FloatingCopilotService extends ChangeNotifier {
       await FlutterOverlayWindow.closeOverlay();
     } catch (_) {}
     _isActive = false;
+    _lastError = null;
     notifyListeners();
     unawaited(EdgeTtsService.instance.speak('Floating co-pilot dismissed, sir.'));
   }

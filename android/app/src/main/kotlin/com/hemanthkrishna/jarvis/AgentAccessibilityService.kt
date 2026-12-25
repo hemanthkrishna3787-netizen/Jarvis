@@ -17,7 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 
 /**
- * PrivateAgent Accessibility Service.
+ * JARVIS Accessibility Service.
  *
  * Dumps the visible screen hierarchy for the LLM and emulates user
  * interactions (tap, swipe, scroll, type, global keys, screenshots).
@@ -70,7 +70,7 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!isRecordingMacro || event == null) return
         val pkg = event.packageName?.toString() ?: ""
-        if (pkg == packageName) return // Ignore self-interactions inside PrivateAgent
+        if (pkg == packageName) return // Ignore self-interactions inside JARVIS
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
@@ -150,19 +150,47 @@ class AgentAccessibilityService : AccessibilityService() {
     // ------------------------------------------------------------------
 
     /**
+     * Returns the current physical display bounds (respecting orientation,
+     * cutouts, and navigation bars on API 30+).
+     */
+    private fun getRealDisplayBounds(): Rect {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val wm = getSystemService(android.view.WindowManager::class.java)
+            val bounds = wm?.currentWindowMetrics?.bounds
+            if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                Rect(bounds)
+            } else {
+                val metrics = resources.displayMetrics
+                Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+            }
+        } else {
+            val wm = getSystemService(android.view.WindowManager::class.java)
+            val dm = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm?.defaultDisplay?.getRealMetrics(dm)
+            if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+                Rect(0, 0, dm.widthPixels, dm.heightPixels)
+            } else {
+                val metrics = resources.displayMetrics
+                Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+            }
+        }
+    }
+
+    /**
      * Recursively traverses the foreground app's window tree and flattens
      * "interesting" nodes (visible nodes with a label or an interaction
      * affordance) into a list of maps.
      *
      * Window selection strategy, in order:
-     * 1. [rootInActiveWindow], unless it belongs to PrivateAgent itself while
+     * 1. [rootInActiveWindow], unless it belongs to JARVIS itself while
      *    another app is visibly in front (our own task never feeds the LLM —
      *    otherwise the agent reads its own transcript and gets confused).
      * 2. Otherwise the active/focused window from [windows].
-     * 3. Otherwise the first non-PrivateAgent application window.
+     * 3. Otherwise the first non-JARVIS application window.
      *
      * Our own package is only dumped as a last resort (e.g. the user runs a
-     * task that stays inside PrivateAgent).
+     * task that stays inside JARVIS).
      */
     fun dumpScreen(): List<Map<String, Any>> {
         val self = packageName
@@ -191,15 +219,17 @@ class AgentAccessibilityService : AccessibilityService() {
         roots: List<AccessibilityNodeInfo>
     ): List<Map<String, Any>> {
         val out = mutableListOf<Map<String, Any>>()
+        val displayBounds = getRealDisplayBounds()
         var index = 0
         for (root in roots) {
-            index = traverse(root, index, out)
+            index = traverse(root, index, displayBounds, out)
         }
         return out
     }
     private fun traverse(
         node: AccessibilityNodeInfo?,
         startIndex: Int,
+        displayBounds: Rect,
         out: MutableList<Map<String, Any>>
     ): Int {
         if (node == null) return startIndex
@@ -207,6 +237,11 @@ class AgentAccessibilityService : AccessibilityService() {
 
         val rect = Rect()
         node.getBoundsInScreen(rect)
+        val intersectsDisplay = if (!displayBounds.isEmpty) {
+            rect.intersect(displayBounds)
+        } else {
+            rect.width() > 0 && rect.height() > 0
+        }
 
         val text = node.text?.toString().orEmpty()
         val desc = node.contentDescription?.toString().orEmpty()
@@ -217,7 +252,7 @@ class AgentAccessibilityService : AccessibilityService() {
             node.isClickable || node.isEditable || node.isScrollable ||
                 node.isCheckable || node.isLongClickable
         val hasLabel = text.isNotBlank() || desc.isNotBlank()
-        val onScreen = rect.width() > 0 && rect.height() > 0
+        val onScreen = intersectsDisplay && rect.width() > 0 && rect.height() > 0
 
         if (node.isVisibleToUser && onScreen && (interactive || hasLabel)) {
             out.add(
@@ -245,7 +280,7 @@ class AgentAccessibilityService : AccessibilityService() {
 
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            index = traverse(child, index, out)
+            index = traverse(child, index, displayBounds, out)
         }
         return index
     }
@@ -254,11 +289,80 @@ class AgentAccessibilityService : AccessibilityService() {
     // Gestures
     // ------------------------------------------------------------------
 
-    /** Short tap at absolute screen coordinates. */
+    /**
+     * Short tap at absolute screen coordinates, clamped to real display bounds
+     * with an ACTION_CLICK fallback if the gesture is rejected or cancelled.
+     */
     fun clickAt(x: Float, y: Float, result: MethodChannel.Result) {
-        val path = Path().apply { moveTo(x, y) }
+        val bounds = getRealDisplayBounds()
+        val clampedX: Float
+        val clampedY: Float
+        if (bounds.width() > 0 && bounds.height() > 0) {
+            val minX = bounds.left.coerceAtLeast(0).toFloat()
+            val minY = bounds.top.coerceAtLeast(0).toFloat()
+            val maxX = (bounds.right - 1).coerceAtLeast(bounds.left).toFloat()
+            val maxY = (bounds.bottom - 1).coerceAtLeast(bounds.top).toFloat()
+            clampedX = x.coerceIn(minX, maxX)
+            clampedY = y.coerceIn(minY, maxY)
+        } else {
+            clampedX = x.coerceAtLeast(0f)
+            clampedY = y.coerceAtLeast(0f)
+        }
+
+        val path = Path().apply { moveTo(clampedX, clampedY) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, 80L)
-        dispatch(GestureDescription.Builder().addStroke(stroke).build(), result)
+        dispatch(
+            GestureDescription.Builder().addStroke(stroke).build(),
+            result
+        ) {
+            performAccessibilityClickAt(clampedX.toInt(), clampedY.toInt())
+        }
+    }
+
+    private fun performAccessibilityClickAt(x: Int, y: Int): Boolean {
+        return try {
+            val root = rootInActiveWindow ?: return false
+            val candidate = findSmallestClickableAt(root, x, y) ?: return false
+            var current: AccessibilityNodeInfo? = candidate
+            while (current != null) {
+                if (current.isClickable && current.isEnabled) {
+                    if (current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return true
+                    }
+                }
+                current = current.parent
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun findSmallestClickableAt(
+        node: AccessibilityNodeInfo?,
+        x: Int,
+        y: Int
+    ): AccessibilityNodeInfo? {
+        if (node == null || !node.isVisibleToUser) return null
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        if (!rect.contains(x, y)) return null
+
+        var best: AccessibilityNodeInfo? = if (node.isClickable && node.isEnabled) node else null
+        var bestArea = best?.let { rect.width().toLong() * rect.height().toLong() } ?: Long.MAX_VALUE
+
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findSmallestClickableAt(child, x, y) ?: continue
+            val foundRect = Rect()
+            found.getBoundsInScreen(foundRect)
+            val area = foundRect.width().toLong() * foundRect.height().toLong()
+            if (area in 1 until bestArea) {
+                best = found
+                bestArea = area
+            }
+        }
+        return best
     }
 
     /** Linear swipe between two points over [durationMs] milliseconds. */
@@ -302,12 +406,12 @@ class AgentAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Gesture fallback.
-        val metrics = resources.displayMetrics
-        val w = metrics.widthPixels.toFloat()
-        val h = metrics.heightPixels.toFloat()
-        val cx = w / 2f
-        val cy = h / 2f
+        // Gesture fallback using real display bounds for portrait/landscape accuracy.
+        val bounds = getRealDisplayBounds()
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        val cx = bounds.left + w / 2f
+        val cy = bounds.top + h / 2f
         val dy = h * 0.30f
         val dx = w * 0.30f
         when (direction.lowercase()) {
@@ -322,7 +426,11 @@ class AgentAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun dispatch(gesture: GestureDescription, result: MethodChannel.Result) {
+    private fun dispatch(
+        gesture: GestureDescription,
+        result: MethodChannel.Result,
+        onFallback: (() -> Boolean)? = null
+    ) {
         val accepted = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
@@ -331,12 +439,18 @@ class AgentAccessibilityService : AccessibilityService() {
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    mainHandler.post { result.success(false) }
+                    mainHandler.post {
+                        val recovered = onFallback?.invoke() ?: false
+                        result.success(recovered)
+                    }
                 }
             },
             mainHandler
         )
-        if (!accepted) result.success(false)
+        if (!accepted) {
+            val recovered = onFallback?.invoke() ?: false
+            result.success(recovered)
+        }
     }
 
     private fun findFirstScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {

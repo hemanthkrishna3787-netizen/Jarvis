@@ -1359,15 +1359,21 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                   side: const BorderSide(color: Color(0xFFBA68C8), width: 1.0),
                 ),
                 onPressed: () async {
-                  await FloatingCopilotService.instance.activateOverlay();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Floating Co-Pilot overlay active on screen'),
-                        behavior: SnackBarBehavior.floating,
+                  final activated =
+                      await FloatingCopilotService.instance.activateOverlay();
+                  if (!mounted) return;
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        activated
+                            ? 'Floating Co-Pilot overlay active on screen'
+                            : (FloatingCopilotService.instance.lastError ??
+                                'Overlay permission required. Enable "Appear on top" in Settings > App Permissions > Floating Overlay (Appear on Top).'),
                       ),
-                    );
-                  }
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
                 },
                 child: const Text('Launch'),
               ),
